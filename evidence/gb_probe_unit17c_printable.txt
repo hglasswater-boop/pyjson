@@ -1,0 +1,105 @@
+unit 17 - printability measured on the application's interpreter, per code point
+================================================================================
+
+Why: repr() escapes the characters str.isprintable() refuses, so the port has to answer that predicate
+for the same Unicode data. The two bitmaps (tools/pyprintable/{goscan,pyscan}) say the sets differ by
+15,097 code points in 110 spans; this file records single-character answers at the edges of those spans
+and across the characters both sides already share, which is what internal/pytext/printable_test.go and
+internal/catalog/strrepr_test.go assert against.
+
+Both runs use the interpreter the application runs under, not /usr/bin/python3 (which is 3.12.3 with UCD
+15.0.0 on the same host). The VERSION line below is its own report, from tools/pyprintable/pyscan.
+
+  $ go run . version                       # tools/pyprintable/goscan, on this PC
+  unicode.Version=17.0.0 go=go1.27.4
+
+  $ Get-Content -Raw .\pyscan\scan_printability.py | ssh javrename "wsl -e /mnt/d/code/github_backup/.venv/Scripts/python.exe -u -" > py311.hex.txt
+  VERSION 14.0.0 3.11.9 (tags/v3.11.9:de54cf5, Apr 2 2024, 10:12:12) [MSC v.1938 64 bit (AMD64)]
+  TRUE 144516 BYTES 139264
+  (the Go bitmap answers TRUE 159613 over the same 139264 bytes)
+
+  $ compare <go hex> <py311 hex> printable_after_ucd14.go ranges.txt
+  newer-only=15097 code points in 110 ranges
+  reference-only=0 code points in 0 ranges
+
+The character-level answers. Each line is what the interpreter printed for that code point; `ascii` is
+the spelling Python's own escaper chooses (repr writes the same escapes and only differs by leaving a
+printable non-ASCII character literal). Lines marked SHARED are ones where Go's unicode.IsPrint gives the
+same boolean, so nothing about them may change when the port starts asking pytext.Printable; lines marked
+NEWER are in the table, which is the difference this closes.
+
+  0000 isprintable=False ascii='\x00'      SHARED  Cc
+  0020 isprintable=True  ascii=' '         SHARED  the one separator that stays literal
+  000b isprintable=False ascii='\x0b'      SHARED  Cc (written \x0b by name in repr: \v is not Python's)
+  007f isprintable=False ascii='\x7f'      SHARED  Cc
+  0085 isprintable=False ascii='\x85'      SHARED  Cc, written as \x85 rather than Go's \u0085
+  00a0 isprintable=False ascii='\xa0'      SHARED  Zs
+  0300 isprintable=True  ascii='\u0300'    SHARED  a combining mark stays literal
+  0378 isprintable=False ascii='\u0378'    SHARED  unassigned, so escaped and its digits reach a path
+  088e isprintable=True  ascii='\u088e'    SHARED  assigned in 14.0; the point below it was not
+  088f isprintable=False ascii='\u088f'    NEWER   first code point of the table's first span
+  0890 isprintable=False ascii='\u0890'    SHARED  Cf, unprintable on both sides
+  0897 isprintable=False ascii='\u0897'    NEWER   a single-point span of its own
+  0898 isprintable=True  ascii='\u0898'    SHARED  assigned long before 14.0, literal on both sides
+  200b isprintable=False ascii='\u200b'    SHARED  Cf
+  2028 isprintable=False ascii='\u2028'    SHARED  Zl
+  202f isprintable=False ascii='\u202f'    SHARED  Zs
+  20c0 isprintable=True  ascii='\u20c0'    SHARED  the point below the table's currency sign
+  20c1 isprintable=False ascii='\u20c1'    NEWER   SAUDI RIYAL SIGN, assigned in 17.0
+  20c2 isprintable=False ascii='\u20c2'    SHARED  unassigned in 17.0 too, so absent from the table
+  d800 isprintable=False ascii='\ud800'    SHARED  Cs; see below for why a Go string cannot hold it
+  e000 isprintable=False ascii='\ue000'    SHARED  Co
+  fe0f isprintable=True  ascii='\ufe0f'    SHARED  VARIATION SELECTOR-16 is a mark, stays literal
+  ffa0 isprintable=True  ascii='\uffa0'    SHARED  halfwidth hangul filler, So
+  ffff isprintable=False ascii='\uffff'    SHARED  a noncharacter
+  1f600 isprintable=True  ascii='\U0001f600'  SHARED  astral, stays literal (this is what GB-020 measured)
+  10fffd isprintable=False ascii='\U0010fffd' SHARED  last code point of plane 16, Co
+  1fae8 isprintable=False ascii='\U0001fae8'  NEWER  SHAKING FACE, assigned in 15.0: this is the example
+  323af isprintable=False ascii='\U000323af'  NEWER  last of CJK Extension H (assigned 15.0)
+  323b0 isprintable=False ascii='\U000323b0'  NEWER  first of CJK Extension J (assigned 17.0)
+  33479 isprintable=False ascii='\U00033479'  NEWER  last of the table's last span
+  3347a isprintable=False ascii='\U0003347a'  SHARED  unassigned in 17.0 as well, so it is not in the table
+
+The NEWER rows are the ones this tree would have written raw: unicode.IsPrint answers True for each of
+them (tools/pyprintable/goscan probe), which is the whole difference. That the SHARED rows keep their
+answer is why the exclusion is subtracted from Go's predicate rather than replaced by a newer table.
+
+repr() of whole texts, asked of the same interpreter (gb-u17-probe-repr.py through the same ssh route).
+Each pair is the spelling and the UTF-8 octets it produced, so an escaped answer and a literal one cannot
+be confused by a console codec:
+
+  '\U0001fae8'        -> '\U0001fae8'         27 5c 55 30 30 30 31 66 61 65 38 27
+  'a\U0001fae8b'      -> 'a\U0001fae8b'       27 61 5c 55 30 30 30 31 66 61 65 38 62 27
+  '\u20c1'            -> '\u20c1'             27 5c 75 32 30 63 31 27
+  'x\u20c1y'          -> 'x\u20c1y'           27 78 5c 75 32 30 63 31 79 27
+  '\U000323b0'        -> '\U000323b0'         27 5c 55 30 30 30 33 32 33 62 30 27
+  'zz\U000323b0'      -> 'zz\U000323b0'       27 7a 7a 5c 55 30 30 30 33 32 33 62 30 27
+
+and, for characters the reference does call printable, repr leaves them as they stand:
+
+  '\u20c0'            -> literal              27 e2 83 80 27
+  '\U0001f600'        -> literal              27 f0 9f 98 80 27
+  '\uffa0'            -> literal              27 ef be a0 27
+
+These are the rows internal/catalog/strrepr_test.go now holds beside the older ones.
+
+The same rule seen through int(), which is where webhttp's pyRepr leads. Asked of the same interpreter:
+
+  int('5\u20c1')      -> ValueError: invalid literal for int() with base 10: '5\u20c1'
+                          27 35 5c 75 32 30 63 31 27
+  int('5\U0001fae8')  -> ... : '5\U0001fae8'
+                          27 35 5c 55 30 30 30 31 66 61 65 38 27
+  int('\U000323b0')   -> ... : '\U000323b0'
+                          27 5c 55 30 30 30 33 32 33 62 30 27
+  int('5\u20c0')      -> ... : '5<U+20C0 as UTF-8>'
+                          27 35 e2 83 80 27
+  int('a')            -> ... : 'a'
+                          27 61 27
+
+So a refused value reaches an HTTP-visible message spelled by the same printability answer, and a
+printable one above ASCII is carried into that message raw. internal/webhttp/pyint_test.go holds these.
+
+One case no table can cover, and it is not a version difference: a lone surrogate. A Python str holds
+\ud800 as one character and repr() spells it that way; a Go string cannot hold those three octets at all
+(string(rune(0xd800)) gives U+FFFD), so internal/catalog/requestjson.go keeps them as they arrived and
+the repr walks them with pytext.ScalarAt, which names the code point the reference's escape stands for.

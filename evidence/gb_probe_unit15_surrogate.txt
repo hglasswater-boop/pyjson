@@ -1,0 +1,71 @@
+python 3.11.9 (tags/v3.11.9:de54cf5, Apr  2 2024, 10:12:12) [MSC v.1938 64 bit (AMD64)]
+--- utf-8 surrogatepass over byte spellings ---
+utf8 strict high ED A0 80 raises UnicodeDecodeError: 'utf-8' codec can't decode byte 0xed in position 0: invalid continuation byte
+utf8 pas   high ED A0 80 = "'\\ud800'"
+utf8 strict low ED B0 80 raises UnicodeDecodeError: 'utf-8' codec can't decode byte 0xed in position 0: invalid continuation byte
+utf8 pas   low ED B0 80 = "'\\udc00'"
+utf8 strict both halves raises UnicodeDecodeError: 'utf-8' codec can't decode byte 0xed in position 0: invalid continuation byte
+utf8 pas   both halves = "'\\ud800\\udc00'"
+utf8 strict high then ascii raises UnicodeDecodeError: 'utf-8' codec can't decode byte 0xed in position 0: invalid continuation byte
+utf8 pas   high then ascii = "'\\ud800Z'"
+utf8 strict trunc after lead raises UnicodeDecodeError: 'utf-8' codec can't decode byte 0xed in position 0: invalid continuation byte
+utf8 pas   trunc after lead raises UnicodeDecodeError: 'utf-8' codec can't decode byte 0xed in position 0: invalid continuation byte
+utf8 strict trunc at lead raises UnicodeDecodeError: 'utf-8' codec can't decode byte 0xed in position 0: unexpected end of data
+utf8 pas   trunc at lead raises UnicodeDecodeError: 'utf-8' codec can't decode byte 0xed in position 0: unexpected end of data
+utf8 strict ED BF BF = DFFF raises UnicodeDecodeError: 'utf-8' codec can't decode byte 0xed in position 0: invalid continuation byte
+utf8 pas   ED BF BF = DFFF = "'\\udfff'"
+utf8 strict ED 9F BF = D7FF valid strict = '\ud7ff'
+utf8 pas   ED 9F BF = D7FF valid strict = "'\\ud7ff'"
+utf8 strict 4-byte astral = '\U00010000'
+utf8 pas   4-byte astral = "'\\U00010000'"
+utf8 strict overlong C0 80 raises UnicodeDecodeError: 'utf-8' codec can't decode byte 0xc0 in position 0: invalid start byte
+utf8 pas   overlong C0 80 raises UnicodeDecodeError: 'utf-8' codec can't decode byte 0xc0 in position 0: invalid start byte
+--- utf-16 surrogatepass over code units ---
+utf-16-le strict lone high raises UnicodeDecodeError: 'utf-16-le' codec can't decode bytes in position 0-1: unexpected end of data
+utf-16-le pas   lone high = "'\\ud800'"
+utf-32-le strict lone high raises UnicodeDecodeError: 'utf-32-le' codec can't decode bytes in position 0-3: code point in surrogate code point range(0xd800, 0xe000)
+utf-32-le pas   lone high = "'\\ud800'"
+utf-16-le strict lone low raises UnicodeDecodeError: 'utf-16-le' codec can't decode bytes in position 0-1: illegal encoding
+utf-16-le pas   lone low = "'\\udc00'"
+utf-32-le strict lone low raises UnicodeDecodeError: 'utf-32-le' codec can't decode bytes in position 0-3: code point in surrogate code point range(0xd800, 0xe000)
+utf-32-le pas   lone low = "'\\udc00'"
+utf-16-le strict high then text raises UnicodeDecodeError: 'utf-16-le' codec can't decode bytes in position 0-1: illegal UTF-16 surrogate
+utf-16-le pas   high then text = "'\\ud800Z'"
+utf-32-le strict high then text raises UnicodeDecodeError: 'utf-32-le' codec can't decode bytes in position 0-3: code point in surrogate code point range(0xd800, 0xe000)
+utf-32-le pas   high then text = "'\\ud800Z'"
+utf-16-le strict text then high raises UnicodeDecodeError: 'utf-16-le' codec can't decode bytes in position 2-3: unexpected end of data
+utf-16-le pas   text then high = "'Z\\ud800'"
+utf-32-le strict text then high raises UnicodeDecodeError: 'utf-32-le' codec can't decode bytes in position 4-7: code point in surrogate code point range(0xd800, 0xe000)
+utf-32-le pas   text then high = "'Z\\ud800'"
+utf-16-le strict two highs raises UnicodeDecodeError: 'utf-16-le' codec can't decode bytes in position 0-1: illegal UTF-16 surrogate
+utf-16-le pas   two highs = "'\\ud800\\ud801'"
+utf-32-le strict two highs raises UnicodeDecodeError: 'utf-32-le' codec can't decode bytes in position 0-3: code point in surrogate code point range(0xd800, 0xe000)
+utf-32-le pas   two highs = "'\\ud800\\ud801'"
+utf-16-le strict high high low raises UnicodeDecodeError: 'utf-16-le' codec can't decode bytes in position 0-1: illegal UTF-16 surrogate
+utf-16-le pas   high high low = "'\\ud800\\U00010400'"
+utf-32-le strict high high low raises UnicodeDecodeError: 'utf-32-le' codec can't decode bytes in position 0-3: code point in surrogate code point range(0xd800, 0xe000)
+utf-32-le pas   high high low = "'\\ud800\\ud801\\udc00'"
+utf-16-le strict high low pair = '\U00010000'
+utf-16-le pas   high low pair = "'\\U00010000'"
+utf-32-le strict high low pair raises UnicodeDecodeError: 'utf-32-le' codec can't decode bytes in position 0-3: code point in surrogate code point range(0xd800, 0xe000)
+utf-32-le pas   high low pair = "'\\ud800\\udc00'"
+utf-16-le strict low high raises UnicodeDecodeError: 'utf-16-le' codec can't decode bytes in position 0-1: illegal encoding
+utf-16-le pas   low high = "'\\udc00\\ud800'"
+utf-32-le strict low high raises UnicodeDecodeError: 'utf-32-le' codec can't decode bytes in position 0-3: code point in surrogate code point range(0xd800, 0xe000)
+utf-32-le pas   low high = "'\\udc00\\ud800'"
+utf-16 odd length with pas raises UnicodeDecodeError: 'utf-16-le' codec can't decode byte 0x22 in position 2: truncated data
+utf-32 partial with pas raises UnicodeDecodeError: 'utf-32-le' codec can't decode bytes in position 0-2: truncated data
+utf-32 above range with pas = '\U00100011'
+--- json.loads over whole bodies (what get_json does) ---
+loads utf8 lone high escape = {'a': '\ud800'}
+loads utf8 lone low escape = {'a': '\udc00'}
+loads utf8 pair escape = {'a': '\U00010000'}
+loads utf8 high high low escapes = {'a': '\ud800\U00010400'}
+loads utf8 surrogate as a key = {'\ud800': 1}
+loads utf8 two keys one surrogate = {'a': 8}
+loads utf16le lone high body = {'a': '\ud800'}
+loads utf32le three units = {'a': '\ud800\ud801\udc00'}
+--- what int()/float() answer for such a value ---
+int of held raises ValueError: invalid literal for int() with base 10: '\ud800'
+float of held raises ValueError: could not convert string to float: '\ud800'
+dict of the duplicate pair = {'max_workers': 8}

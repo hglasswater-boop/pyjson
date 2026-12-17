@@ -1,0 +1,58 @@
+Reference measurements for the fixed-length tags of internal/catalog/requestjson.go
+(2026-12-15, app host: CPython in D:\code\github_backup\.venv, run with
+ `Get-Content gb_probe_unit15_tags.py -Raw | ssh javrename "wsl -e /mnt/d/code/github_backup/.venv/Scripts/python.exe -"`;
+ the source stands beside this file as gb_probe_unit15_tags.py)
+
+RAISE  upper-u-escape JSONDecodeError 'Invalid \escape: line 1 column 7 (char 6)'
+RAISE  raw-nul-in-string JSONDecodeError 'Invalid control character at: line 1 column 7 (char 6)'
+RAISE  raw-control-in-string JSONDecodeError 'Invalid control character at: line 1 column 7 (char 6)'
+OK     escaped-marker-text {"'literal'": "'\\x00gb:su:d800\\x00'", "'real'": "'\\ud800'"}
+      lens 'literal' 12 2 0
+      lens 'real' 1 0 1
+OK     tag-spelled-by-hand {"'tag'": "'\\x00Sd800'", "'tail'": "'\\x00N'", "'s'": "'\\udc00'"}
+      lens 'tag' 6 1 0
+      lens 'tail' 2 1 0
+      lens 's' 1 0 0
+OK     escaped-backslash {"'escaped'": "'\\\\u0000Sd800'", "'s'": "'\\ud800'"}
+      lens 'escaped' 11 0 0
+      lens 's' 1 0 1
+OK     marker-as-key {"'\\x00gb:su:d800\\x00'": '1', "'b'": "'\\ud800'"}
+      lens 'b' 1 0 1
+OK     nf-marker-as-text {"'marker'": "'\\x00gb:nf:0\\x00'", "'n'": '-inf', "'s'": "'\\ud800'"}
+      lens 'marker' 9 2 0
+      lens 's' 1 0 1
+OK     many-nul-and-surrogates (512 NUL escapes in one string, 64 surrogate escapes in another)
+      lens 'p' 512 512 0
+      lens 'h' 64 0 64
+DONE
+
+What each case decides for this port:
+
+1. `\U0000` names no escape in JSON ("Invalid \escape"), and a raw control byte inside a string is
+   refused too. The tag pass therefore copies both spellings untouched rather than making them into
+   tagged NULs: turning either into something the grammar accepts would answer 200 for a body the
+   reference refuses. Tests hold these two in TestBothReadsRefuseWhatCPythonRefusesOnEitherPath.
+
+2. escaped-marker-text is the case the third review's P2-1 reported: `"\u0000\u0067b:su:d800\u0000"`
+   holds no literal marker text, so a search of the raw document could not see it and the value came
+   out as the character U+D800. The reference keeps twelve characters - two NULs and the ten of the
+   body - while the sibling `"real"` is one surrogate. Under tags the NULs carry their own tag and
+   nothing is searched, so this reads exactly as above.
+
+3. tag-spelled-by-hand: a document may spell this reader's own tag and mean it as text - a NUL and
+   five characters, not a surrogate - and the same for `\u0000N`. Both stay as spelled, beside a real
+   low half in the same payload.
+
+4. escaped-backslash: `\\u0000Sd800` decodes to a backslash and nine more characters, with NO NUL at
+   all, so there is nothing to read back. A scanner that matched the shape in the raw text would have
+   counted it as a NUL escape (the old nulSpellingsAheadOf did, on the safe side); the token walk
+   here reads escapes, so it copies them and the value stands.
+
+5. marker-as-key and nf-marker-as-text: names are text like any other value, and the OTHER reader's
+   placeholder (`gb:nf:`) spelled by hand stays text even when a bare -Infinity sits in the same
+   object and does become a float. The two mechanisms therefore stay apart without either one asking
+   the document what it holds.
+
+6. many-nul-and-surrogates: 512 NULs and 64 surrogates, exactly those counts read back. This is the
+   shape P2-2 was about - the numbers a salt multiplied together. Here each is paid for once: six
+   octets per escaped surrogate and one per NUL spelling of the prepared text, wherever they stand.

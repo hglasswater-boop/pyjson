@@ -1,0 +1,22 @@
+Escaped quotes and escaped backslashes inside a token that carries a NUL
+(2026-12-15, app host, CPython's json.loads; source beside this file as
+gb_probe_unit15_escapes.py, run the same way as gb_probe_unit15_tags.py)
+
+OK     quote-then-nul {'q': 'a"b\x00c', 's': '\ud800'}
+OK     trailing-backslash {'t': 'x\\', 's': '\ud800'}
+OK     quote-only-close {'a': '"}', 'b': '\udc00'}
+DONE
+
+What this decides for internal/catalog's token walk:
+
+1. An escaped quote does not close its token: `{"a":"\"}","b":"\udc00"}` reads a value of two
+   characters - a quote and a brace - and the sibling keeps its lone low half. A scanner that closed
+   a token at the first quote it saw would end that value early and answer a grammar refusal for a
+   body the reference reads.
+
+2. A backslash escaping itself is two characters in the text and one in the value, so `{"t":"x\\",
+   "s":"\ud800"}` gives 'x' and a single backslash with nothing after it; the walk must consume both
+   bytes of the pair rather than treat the second as opening another escape.
+
+3. A NUL escape standing after an escaped quote stays a NUL of the value ('a"b\x00c'), which is the
+   case where tagging must still happen inside a token whose text already carried escapes.

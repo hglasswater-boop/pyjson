@@ -1,0 +1,616 @@
+Measurements on the application interpreter (D:/code/github_backup/.venv, CPython 3.11.9 win32) taken through ssh javrename -> wsl. Round two of the task-control review. Taken 2026-12-16 12:19.
+
+== gb-probe-u17b.py: ordered containers, lone surrogates, out-of-range numbers, json whitespace ==
+interpreter 3.11.9 win32 winver (10, 0, 19045)
+str of a decoded object: "{'b': 1, 'a': 2}"
+repr of a decoded object: "{'b': 1, 'a': 2}"
+str of nested containers: "{'x': {'z': 1, 'm': 2}, 'y': ['p', 'q']}"
+chars of a lone-surrogate text: 3
+code points: ['0x61', '0xd800', '0x62']
+list() of it: ['a', '\ud800', 'b']
+repr of it: "'a\\ud800b'"
+str of it equal to itself: True
+repr of an object holding it: "{'k': 'a\\ud800b'}"
+repr of a list holding it: "['a\\ud800b']"
+str of a list holding it: "['a\\ud800b']"
+sorted of a list holding it: ['a\ud800b']
+json.dumps of it (ensure_ascii): '"a\\ud800b"'
+keys of two surrogate names: ['\ud800', '\ud801']
+count of keys: 2
+token 1e400 value 'inf' bool True str 'inf'
+token -1e400 value '-inf' bool True str '-inf'
+token 1e-5000 value '0.0' bool False str '0.0'
+token -1e-5000 value '-0.0' bool False str '-0.0'
+token NaN value 'nan' bool True str 'nan'
+token Infinity value 'inf' bool True str 'inf'
+.get of 1e-5000 raises AttributeError "'float' object has no attribute 'get'"
+.get of NaN raises AttributeError
+whitespace vertical tab refused JSONDecodeError
+whitespace form feed refused JSONDecodeError
+whitespace non-breaking space refused JSONDecodeError
+exists under a plain file: False
+glob under a plain file: []
+exists inside a mode-000 folder: True
+glob inside a mode-000 folder: ['c.json']
+open inside a mode-000 folder read 13
+exists of a missing folder: False
+glob of a missing folder: []
+open of a folder raises PermissionError "[Errno 13] Permission denied: 'C:\\\\Users\\\\hglas\\\\AppData\\\\Local\\\\Temp\\\\gb-u17b-0x8_lloe\\\\adir'"
+exists of a folder: True
+
+== gb-probe-u17c.py: what pathlib really ignores, and a real Access Denied through the NTFS ACL ==
+interpreter 3.11.9 win32
+const: '_WINERROR_NOT_READY = 21  # drive exists but is not accessible'
+const: '_WINERROR_INVALID_NAME = 123  # fix for bpo-35306'
+const: '_WINERROR_CANT_RESOLVE_FILENAME = 1921  # broken symlink pointing to itself'
+const: '_IGNORED_ERRNOS = (ENOENT, ENOTDIR, EBADF, ELOOP)'
+const: '_IGNORED_WINERRORS = ('
+const: '_WINERROR_NOT_READY,'
+const: '_WINERROR_INVALID_NAME,'
+const: '_WINERROR_CANT_RESOLVE_FILENAME)'
+const: "return (getattr(exception, 'errno', None) in _IGNORED_ERRNOS or"
+const: "getattr(exception, 'winerror', None) in _IGNORED_WINERRORS)"
+const: "winerror = getattr(e, 'winerror', 0)"
+const: 'if e.errno == ELOOP or winerror == _WINERROR_CANT_RESOLVE_FILENAME:'
+--- source of _ignore_error ---
+def _ignore_error(exception):
+    return (getattr(exception, 'errno', None) in _IGNORED_ERRNOS or
+            getattr(exception, 'winerror', None) in _IGNORED_WINERRORS)
+
+--- source of Path.exists ---
+    def exists(self):
+        """
+        Whether this path exists.
+        """
+        try:
+            self.stat()
+        except OSError as e:
+            if not _ignore_error(e):
+                raise
+            return False
+        except ValueError:
+            # Non-encodable path
+            return False
+        return True
+
+--- Path.glob lines that touch listing or errors ---
+Path._glob absent in this version
+Path._iterdirs absent in this version
+_WildcardSelector._select absent in this version
+_make_selector absent in this version
+granting nothing to the folder: 0
+stat of the folder answered 'stat ok'
+exists of the folder answered True
+exists of a file inside it answered True
+glob inside it answered ['c.json']
+open of the file inside it raises PermissionError errno 13 "[Errno 13] Permission denied: 'C:\\\\Users\\\\hglas\\\\AppData\\\\Local\\\\Temp\\\\gb-u17c-o"
+is_file of the file answered True
+granting nothing to one file: 0
+exists of a file that cannot be read: True
+is_file of a file that cannot be read: True
+open of an unreadable file raises PermissionError errno 13 "[Errno 13] Permission denied: 'C:\\\\Users\\\\hglas\\\\AppData\\\\Local\\\\Temp\\\\gb-u17c-o"
+json.load of an unreadable file raises PermissionError a subclass of Exception: True a subclass of RuntimeError: False
+the readable file parsed
+_ignore_error of a PermissionError: False
+_ignore_error of a FileNotFoundError: True
+_ignore_error of a NotADirectoryError: True
+_ignore_error of an IsADirectoryError: False
+
+== gb-probe-u17d.py: repr() and str() spellings of the characters a port's repr branch decides about ==
+interpreter 3.11.9 win32
+repr vertical tab "'\\x0b'" isprintable False len 1
+repr form feed "'\\x0c'" isprintable False len 1
+repr non-breaking space "'\\xa0'" isprintable False len 1
+repr NEL U+0085 "'\\x85'" isprintable False len 1
+repr delete "'\\x7f'" isprintable False len 1
+repr a control inside text "'a\\x0bb'" isprintable False len 3
+repr lone high surrogate "'\\ud800'" isprintable False len 1
+repr lone low surrogate "'\\udc00'" isprintable False len 1
+repr last of the block "'\\udfff'" isprintable False len 1
+repr both halves uncombined "'\\ud800\\udc00'" isprintable False len 2
+repr astral emoji "'\U0001f600'" isprintable True len 1
+repr U+E000 private use "'\\ue000'" isprintable False len 1
+repr U+FFFF "'\\uffff'" isprintable False len 1
+repr halfwidth hangul filler U+FFA0 "'\uffa0'" isprintable True len 1
+repr combining mark U+0300 "'\u0300'" isprintable True len 1
+repr of two surrogate names: "{'\\ud800': 1, '\\ud801': 2}"
+str of two surrogate names: "{'\\ud800': 1, '\\ud801': 2}"
+repr of nested containers: "{'k': ['a\\ud800b'], 'n': {'z': 1.5, 'm': nan}}"
+str of nested containers: "{'k': ['a\\ud800b'], 'n': {'z': 1.5, 'm': nan}}"
+repr of a list of surrogates: "['\\ud800', '\\ud801']"
+str of that list: "['\\ud800', '\\ud801']"
+repeated name keeps the later value: "{'a': 'x'}"
+quote choice holds a single quote '"it\'s"'
+quote choice holds both '\'both"\\\'\''
+quote choice holds a double '\'say "hi"\''
+number 1e2 repr '100.0' str '100.0' inside a list '[100.0]'
+number -0 repr '0' str '0' inside a list '[0]'
+number NaN repr 'nan' str 'nan' inside a list '[nan]'
+number 1e400 repr 'inf' str 'inf' inside a list '[inf]'
+number 12345678901234567890 repr '12345678901234567890' str '12345678901234567890' inside a list '[12345678901234567890]'
+
+== gb-probe-u17e.py: the same answers as UTF-8 hexadecimal, so no console codec is between them and the Go tests ==
+repr nul chars 6 hex 275c78303027
+repr vertical tab chars 6 hex 275c78306227
+repr form feed chars 6 hex 275c78306327
+repr delete chars 6 hex 275c78376627
+repr non-breaking space chars 6 hex 275c78613027
+repr next line chars 6 hex 275c78383527
+repr combining mark chars 3 hex 27cc8027
+repr halfwidth hangul filler chars 3 hex 27efbea027
+repr private use chars 8 hex 275c756530303027
+repr last of plane chars 8 hex 275c756666666627
+repr astral emoji chars 3 hex 27f09f988027
+repr lone high surrogate chars 8 hex 275c756438303027
+repr lone low surrogate chars 8 hex 275c756463303027
+repr last surrogate chars 8 hex 275c756466666627
+repr text around a surrogate chars 10 hex 27615c75643830306227
+repr both halves chars 14 hex 275c75643830305c756463303027
+repr apostrophe only chars 6 hex 226974277322
+repr double quote only chars 10 hex 27736179202268692227
+repr both quotes chars 9 hex 27626f7468225c2727
+repr backslash chars 6 hex 27615c5c6227
+repr empty chars 2 hex 2727
+repr two surrogate names chars 26 hex 7b275c7564383030273a20312c20275c7564383031273a20327d
+str two surrogate names chars 26 hex 7b275c7564383030273a20312c20275c7564383031273a20327d
+repr nested list and object chars 46 hex 7b276b273a205b27615c756438303062275d2c20276e273a207b277a273a20312e352c20276d273a206e616e7d7d
+repr a reversed-member object chars 16 hex 7b2762273a20312c202761273a20327d
+str a reversed-member object chars 16 hex 7b2762273a20312c202761273a20327d
+repr list of surrogates chars 20 hex 5b275c7564383030272c20275c7564383031275d
+repr repeated name chars 10 hex 7b2761273a202778277d
+repr numbers in a list chars 37 hex 5b3130302e302c20302c20696e662c2031323334353637383930313233343536373839305d
+list of a surrogate text count 3
+  item 0 hex 61 repr 276127
+  item 1 hex eda080 repr 275c756438303027
+  item 2 hex 62 repr 276227
+text with a spelled NUL count 3 hex 610062
+repr of that text chars 8 hex 27615c7830306227
+list of that text as one repr chars 18 hex 5b2761272c20275c783030272c202762275d
+
+== gb-probe-u17f.py: pathlib's own source for the existence test and the wildcard walk (which errors each lets through) ==
+=== Path.exists ===
+    def exists(self):
+        """
+        Whether this path exists.
+        """
+        try:
+            self.stat()
+        except OSError as e:
+            if not _ignore_error(e):
+                raise
+            return False
+        except ValueError:
+            # Non-encodable path
+            return False
+        return True
+
+=== _ignore_error ===
+def _ignore_error(exception):
+    return (getattr(exception, 'errno', None) in _IGNORED_ERRNOS or
+            getattr(exception, 'winerror', None) in _IGNORED_WINERRORS)
+
+constants: {'_IGNORED_ERRNOS': (2, 20, 9, 10062), '_IGNORED_WINERRORS': (21, 123, 1921), '_WINERROR_NOT_READY': 21, '_WINERROR_INVALID_NAME': 123, '_WINERROR_CANT_RESOLVE_FILENAME': 1921}
+_Selector._select_from absent in this version
+=== _WildcardSelector._select_from ===
+    def _select_from(self, parent_path, is_dir, exists, scandir):
+        try:
+            with scandir(parent_path) as scandir_it:
+                entries = list(scandir_it)
+            for entry in entries:
+                if self.dironly:
+                    try:
+                        # "entry.is_dir()" can raise PermissionError
+                        # in some cases (see bpo-38894), which is not
+                        # among the errors ignored by _ignore_error()
+                        if not entry.is_dir():
+                            continue
+                    except OSError as e:
+                        if not _ignore_error(e):
+                            raise
+                        continue
+                name = entry.name
+                if self.match(name):
+                    path = parent_path._make_child_relpath(name)
+                    for p in self.successor._select_from(path, is_dir, exists, scandir):
+                        yield p
+        except PermissionError:
+            return
+
+=== _RecursiveWildcardSelector._iterate_directories ===
+    def _iterate_directories(self, parent_path, is_dir, scandir):
+        yield parent_path
+        try:
+            with scandir(parent_path) as scandir_it:
+                entries = list(scandir_it)
+            for entry in entries:
+                entry_is_dir = False
+                try:
+                    entry_is_dir = entry.is_dir(follow_symlinks=False)
+                except OSError as e:
+                    if not _ignore_error(e):
+                        raise
+                if entry_is_dir:
+                    path = parent_path._make_child_relpath(entry.name)
+                    for p in self._iterate_directories(path, is_dir, scandir):
+                        yield p
+        except PermissionError:
+            return
+
+Path._glob absent in this version
+=== Path.glob ===
+    def glob(self, pattern):
+        """Iterate over this subtree and yield all existing files (of any
+        kind, including directories) matching the given relative pattern.
+        """
+        sys.audit("pathlib.Path.glob", self, pattern)
+        if not pattern:
+            raise ValueError("Unacceptable pattern: {!r}".format(pattern))
+        drv, root, pattern_parts = self._flavour.parse_parts((pattern,))
+        if drv or root:
+            raise NotImplementedError("Non-relative patterns are unsupported")
+        if pattern[-1] in (self._flavour.sep, self._flavour.altsep):
+            pattern_parts.append('')
+        selector = _make_selector(tuple(pattern_parts), self._flavour)
+        for p in selector.select_from(self):
+            yield p
+
+
+== gb-probe-u17g.py: what Path.glob does when the name is a plain file, and what a folder with no ACE answers ==
+exists of a plain file used as the journal dir: True
+glob of a plain file used as the journal dir: []
+glob of a missing folder: []
+reading the plain file: 13
+--- around line 300 ---
+''
+''
+'class _Selector:'
+'    """A selector matches a specific glob pattern part against the children'
+'    of a given path."""'
+''
+'    def __init__(self, child_parts, flavour):'
+'        self.child_parts = child_parts'
+--- around line 313 ---
+'            self.dironly = False'
+''
+'    def select_from(self, parent_path):'
+'        """Iterate over all child paths of `parent_path` matched by this'
+'        selector.  This can contain parent_path itself."""'
+'        path_cls = type(parent_path)'
+'        is_dir = path_cls.is_dir'
+'        exists = path_cls.exists'
+--- around line 327 ---
+'class _TerminatingSelector:'
+''
+'    def _select_from(self, parent_path, is_dir, exists, scandir):'
+'        yield parent_path'
+''
+''
+'class _PreciseSelector(_Selector):'
+''
+--- around line 337 ---
+'        _Selector.__init__(self, child_parts, flavour)'
+''
+'    def _select_from(self, parent_path, is_dir, exists, scandir):'
+'        try:'
+'            path = parent_path._make_child_relpath(self.name)'
+'            if (is_dir if self.dironly else exists)(path):'
+'                for p in self.successor._select_from(path, is_dir, exists, scandir):'
+'                    yield p'
+--- around line 343 ---
+'                for p in self.successor._select_from(path, is_dir, exists, scandir):'
+'                    yield p'
+'        except PermissionError:'
+'            return'
+''
+''
+'class _WildcardSelector(_Selector):'
+''
+--- around line 353 ---
+'        _Selector.__init__(self, child_parts, flavour)'
+''
+'    def _select_from(self, parent_path, is_dir, exists, scandir):'
+'        try:'
+'            with scandir(parent_path) as scandir_it:'
+'                entries = list(scandir_it)'
+'            for entry in entries:'
+'                if self.dironly:'
+--- around line 365 ---
+'                        if not entry.is_dir():'
+'                            continue'
+'                    except OSError as e:'
+'                        if not _ignore_error(e):'
+'                            raise'
+'                        continue'
+'                name = entry.name'
+'                if self.match(name):'
+--- around line 374 ---
+'                    for p in self.successor._select_from(path, is_dir, exists, scandir):'
+'                        yield p'
+'        except PermissionError:'
+'            return'
+''
+''
+'class _RecursiveWildcardSelector(_Selector):'
+''
+--- around line 392 ---
+'                try:'
+'                    entry_is_dir = entry.is_dir(follow_symlinks=False)'
+'                except OSError as e:'
+'                    if not _ignore_error(e):'
+'                        raise'
+'                if entry_is_dir:'
+'                    path = parent_path._make_child_relpath(entry.name)'
+'                    for p in self._iterate_directories(path, is_dir, scandir):'
+--- around line 399 ---
+'                    for p in self._iterate_directories(path, is_dir, scandir):'
+'                        yield p'
+'        except PermissionError:'
+'            return'
+''
+'    def _select_from(self, parent_path, is_dir, exists, scandir):'
+'        try:'
+'            yielded = set()'
+--- around line 402 ---
+'            return'
+''
+'    def _select_from(self, parent_path, is_dir, exists, scandir):'
+'        try:'
+'            yielded = set()'
+'            try:'
+'                successor_select = self.successor._select_from'
+'                for starting_point in self._iterate_directories(parent_path, is_dir, scandir):'
+--- around line 414 ---
+'            finally:'
+'                yielded.clear()'
+'        except PermissionError:'
+'            return'
+''
+''
+'#'
+'# Public API'
+--- around line 994 ---
+'        try:'
+'            s = os.path.realpath(self, strict=strict)'
+'        except OSError as e:'
+'            check_eloop(e)'
+'            raise'
+'        p = self._from_parts((s,))'
+''
+"        # In non-strict mode, realpath() doesn't raise on symlink loops."
+--- around line 1004 ---
+'            try:'
+'                p.stat()'
+'            except OSError as e:'
+'                check_eloop(e)'
+'        return p'
+''
+'    def stat(self, *, follow_symlinks=True):'
+'        """'
+--- around line 1100 ---
+'            try:'
+'                os.utime(self, None)'
+'            except OSError:'
+'                # Avoid exception chaining'
+'                pass'
+'            else:'
+'                return'
+'        flags = os.O_CREAT | os.O_WRONLY'
+--- around line 1122 ---
+'            self.parent.mkdir(parents=True, exist_ok=True)'
+'            self.mkdir(mode, parents=False, exist_ok=exist_ok)'
+'        except OSError:'
+'            # Cannot rely on checking for EEXIST, since the operating system'
+'            # could give priority to other errors like EACCES or EROFS'
+'            if not exist_ok or not self.is_dir():'
+'                raise'
+''
+--- around line 1236 ---
+'        try:'
+'            self.stat()'
+'        except OSError as e:'
+'            if not _ignore_error(e):'
+'                raise'
+'            return False'
+'        except ValueError:'
+'            # Non-encodable path'
+--- around line 1251 ---
+'        try:'
+'            return S_ISDIR(self.stat().st_mode)'
+'        except OSError as e:'
+'            if not _ignore_error(e):'
+'                raise'
+"            # Path doesn't exist or is a broken symlink"
+'            # (see http://web.archive.org/web/20200623061726/https://bitbucket.org/pitrou/pathlib/issues/12/ )'
+'            return False'
+--- around line 1268 ---
+'        try:'
+'            return S_ISREG(self.stat().st_mode)'
+'        except OSError as e:'
+'            if not _ignore_error(e):'
+'                raise'
+"            # Path doesn't exist or is a broken symlink"
+'            # (see http://web.archive.org/web/20200623061726/https://bitbucket.org/pitrou/pathlib/issues/12/ )'
+'            return False'
+--- around line 1288 ---
+'        try:'
+'            parent_dev = self.parent.stat().st_dev'
+'        except OSError:'
+'            return False'
+''
+'        dev = self.stat().st_dev'
+'        if dev != parent_dev:'
+'            return True'
+--- around line 1304 ---
+'        try:'
+'            return S_ISLNK(self.lstat().st_mode)'
+'        except OSError as e:'
+'            if not _ignore_error(e):'
+'                raise'
+"            # Path doesn't exist"
+'            return False'
+'        except ValueError:'
+--- around line 1319 ---
+'        try:'
+'            return S_ISBLK(self.stat().st_mode)'
+'        except OSError as e:'
+'            if not _ignore_error(e):'
+'                raise'
+"            # Path doesn't exist or is a broken symlink"
+'            # (see http://web.archive.org/web/20200623061726/https://bitbucket.org/pitrou/pathlib/issues/12/ )'
+'            return False'
+--- around line 1335 ---
+'        try:'
+'            return S_ISCHR(self.stat().st_mode)'
+'        except OSError as e:'
+'            if not _ignore_error(e):'
+'                raise'
+"            # Path doesn't exist or is a broken symlink"
+'            # (see http://web.archive.org/web/20200623061726/https://bitbucket.org/pitrou/pathlib/issues/12/ )'
+'            return False'
+--- around line 1351 ---
+'        try:'
+'            return S_ISFIFO(self.stat().st_mode)'
+'        except OSError as e:'
+'            if not _ignore_error(e):'
+'                raise'
+"            # Path doesn't exist or is a broken symlink"
+'            # (see http://web.archive.org/web/20200623061726/https://bitbucket.org/pitrou/pathlib/issues/12/ )'
+'            return False'
+--- around line 1367 ---
+'        try:'
+'            return S_ISSOCK(self.stat().st_mode)'
+'        except OSError as e:'
+'            if not _ignore_error(e):'
+'                raise'
+"            # Path doesn't exist or is a broken symlink"
+'            # (see http://web.archive.org/web/20200623061726/https://bitbucket.org/pitrou/pathlib/issues/12/ )'
+'            return False'
+exists of a folder with no ACE: True
+glob of a folder with no ACE: ['c.json']
+open inside it raises PermissionError errno 13
+
+== gb-probe-u17g-linux.py: the same states on ext4 under WSL, where the container runs ==
+interpreter 3.12.3 linux
+pathlib ignores these errnos: (2, 20, 9, 40)
+exists of a plain file used as the journal dir: True
+glob of a plain file used as the journal dir: []
+exists of a mode-000 folder: True
+glob of a mode-000 folder: []
+open inside a mode-000 folder: raises PermissionError errno 13
+exists of a missing folder: False
+scandir of a plain file: raises NotADirectoryError errno 20
+stat of a name under a plain file: raises NotADirectoryError errno 20
+
+== gb-probe-u17h.py on the application interpreter ==
+interpreter 3.11.9 win32
+pathlib module: C:\Users\hglas\AppData\Local\Programs\Python\Python311\Lib\pathlib.py
+pathlib ignores errnos: (2, 20, 9, 10062)
+os.scandir of a missing folder: raises FileNotFoundError errno 2 winerror 3
+os.scandir of a plain file: raises NotADirectoryError errno 20 winerror 267
+  exists of a folder that is not there: False
+  glob of a folder that is not there: []
+  exists of a plain file: True
+  glob of a plain file: []
+  exists of a folder nothing may use: True
+  glob of a folder nothing may use: ['c.json']
+=== _Selector.select_from ===
+    def select_from(self, parent_path):
+        """Iterate over all child paths of `parent_path` matched by this
+        selector.  This can contain parent_path itself."""
+        path_cls = type(parent_path)
+        is_dir = path_cls.is_dir
+        exists = path_cls.exists
+        scandir = path_cls._scandir
+        if not is_dir(parent_path):
+            return iter([])
+        return self._select_from(parent_path, is_dir, exists, scandir)
+
+=== _WildcardSelector._select_from ===
+    def _select_from(self, parent_path, is_dir, exists, scandir):
+        try:
+            with scandir(parent_path) as scandir_it:
+                entries = list(scandir_it)
+            for entry in entries:
+                if self.dironly:
+                    try:
+                        # "entry.is_dir()" can raise PermissionError
+                        # in some cases (see bpo-38894), which is not
+                        # among the errors ignored by _ignore_error()
+                        if not entry.is_dir():
+                            continue
+                    except OSError as e:
+                        if not _ignore_error(e):
+                            raise
+                        continue
+                name = entry.name
+                if self.match(name):
+                    path = parent_path._make_child_relpath(name)
+                    for p in self.successor._select_from(path, is_dir, exists, scandir):
+                        yield p
+        except PermissionError:
+            return
+
+ssh : Traceback (most recent call last):
+???? ?:1 ??:273
++ ... -u17h.py' | ssh javrename "wsl -e /mnt/d/code/github_backup/.venv/Scr ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Traceback (most recent call last)::String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  File "<stdin>", line 63, in <module>
+AttributeError: 'WindowsPath' object has no attribute '_make_selector'
+
+== gb-probe-u17h.py on WSL python3 ==
+interpreter 3.12.3 linux
+pathlib module: /usr/lib/python3.12/pathlib.py
+pathlib ignores errnos: (2, 20, 9, 40)
+os.scandir of a missing folder: raises FileNotFoundError errno 2 winerror None
+os.scandir of a plain file: raises NotADirectoryError errno 20 winerror None
+  exists of a folder that is not there: False
+  glob of a folder that is not there: []
+  exists of a plain file: True
+  glob of a plain file: []
+  exists of a folder nothing may use: True
+  glob of a folder nothing may use: []
+=== _Selector.select_from ===
+    def select_from(self, parent_path):
+        """Iterate over all child paths of `parent_path` matched by this
+        selector.  This can contain parent_path itself."""
+        path_cls = type(parent_path)
+        scandir = path_cls._scandir
+        if not parent_path.is_dir():
+            return iter([])
+        return self._select_from(parent_path, scandir)
+
+=== _WildcardSelector._select_from ===
+    def _select_from(self, parent_path, scandir):
+        try:
+            # We must close the scandir() object before proceeding to
+            # avoid exhausting file descriptors when globbing deep trees.
+            with scandir(parent_path) as scandir_it:
+                entries = list(scandir_it)
+        except OSError:
+            pass
+        else:
+            for entry in entries:
+                if self.dironly:
+                    try:
+                        if not entry.is_dir():
+                            continue
+                    except OSError:
+                        continue
+                name = entry.name
+                if self.match(name):
+                    path = parent_path._make_child_relpath(name)
+                    for p in self.successor._select_from(path, scandir):
+                        yield p
+
+ssh : Traceback (most recent call last):
+???? ?:1 ??:586
++ ... \gb-probe-u17h.py' | ssh javrename "wsl -e python3 -u -" 2>&1; $b | O ...
++                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Traceback (most recent call last)::String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  File "<stdin>", line 63, in <module>
+AttributeError: 'PosixPath' object has no attribute '_make_selector'

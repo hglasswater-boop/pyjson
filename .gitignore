@@ -1,0 +1,4 @@
+# Build leftovers only. The measured records under evidence/ are tracked on purpose: they are what the
+# answers here rest on.
+*.test
+coverage.out

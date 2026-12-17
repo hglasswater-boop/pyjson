@@ -1,0 +1,46 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # The application this serves runs on Windows while its Go port is built and tested on Linux
+        # too, and both readings of a document are reached from either. The two platforms answer the
+        # same here because nothing in this package asks the operating system anything - running both
+        # is what keeps that claim checked rather than assumed.
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: gofmt check
+        shell: bash
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "not formatted:"
+            echo "$unformatted"
+            gofmt -d .
+            exit 1
+          fi
+      - name: vet
+        run: go vet ./...
+      - name: test
+        # -race needs cgo, so it is asked only where a C toolchain exists. Nothing here holds mutable
+        # package state: prepareNonFinite builds its table per call and setSurrogatesAside rewrites a
+        # copy of the text. Running with the detector is what keeps that true rather than assumed,
+        # because the application this was cut out of reaches these functions from several goroutines at
+        # once - a manifest scan, a request body read, a settings writer.
+        run: go test ${{ matrix.os == 'ubuntu-latest' && '-race' || '' }} ./...

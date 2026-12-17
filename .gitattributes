@@ -1,0 +1,9 @@
+# Sources and measured records are LF on every platform. A CRLF checkout makes gofmt flag every file,
+# and a record read through a converted newline stops matching the interpreter's own output.
+*.go text eol=lf
+*.md text eol=lf
+*.mod text eol=lf
+*.sum text eol=lf
+*.py text eol=lf
+*.yml text eol=lf
+*.txt text eol=lf
